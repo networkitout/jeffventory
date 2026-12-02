@@ -3,6 +3,7 @@ import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
 import { createLocalUser, recoverLocalUser } from "../src/lib/user-management";
 import { prisma } from "../src/lib/db";
+import { isValidEmail, NAME_MAX_LENGTH, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "../src/lib/auth-policy";
 
 async function accountInput(command: string, email?: string, name?: string) {
   if (email && (command === "recover" || name)) return { email, name };
@@ -13,13 +14,13 @@ async function accountInput(command: string, email?: string, name?: string) {
   try {
     while (!email) {
       const value = (await prompt.question("Email: ")).trim().toLowerCase();
-      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) && value.length <= 254) email = value;
+      if (isValidEmail(value)) email = value;
       else console.log("Enter a valid email address.");
     }
     while (command !== "recover" && !name) {
       const value = (await prompt.question("Display name: ")).trim();
-      if (value && value.length <= 100) name = value;
-      else console.log("Enter a name between 1 and 100 characters.");
+      if (value && value.length <= NAME_MAX_LENGTH) name = value;
+      else console.log(`Enter a name between 1 and ${NAME_MAX_LENGTH} characters.`);
     }
     return { email, name };
   } finally { prompt.close(); }
@@ -38,7 +39,7 @@ async function passwordInput() {
   const output = new Writable({ write(_chunk, _encoding, callback) { callback(); } });
   const prompt = createInterface({ input: process.stdin, output, terminal: true });
   try {
-    process.stdout.write("Password (12–128 characters; hidden): ");
+    process.stdout.write(`Password (${PASSWORD_MIN_LENGTH}–${PASSWORD_MAX_LENGTH} characters; hidden): `);
     const password = await prompt.question("");
     process.stdout.write("\nConfirm password: ");
     const confirm = await prompt.question("");
@@ -63,6 +64,6 @@ async function main() {
 
 void main().catch(error => {
   // Do not print Prisma errors: they may contain submitted values or password hashes.
-  console.error(error instanceof Error && (error.name === "ApiError" || !error.name.startsWith("Prisma")) ? error.message : "Account operation failed. Check migrations and whether the email is already registered.");
+  console.error(error instanceof Error && !error.name.startsWith("Prisma") ? error.message : "Account operation failed. Check migrations and whether the email is already registered.");
   process.exitCode = 1;
 }).finally(() => prisma.$disconnect());

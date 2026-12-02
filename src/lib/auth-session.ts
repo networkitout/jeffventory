@@ -8,15 +8,21 @@ export async function currentSession(inputHeaders?: Headers) {
   return getAuth().api.getSession({ headers: requestHeaders, query: { disableCookieCache: true } });
 }
 
-export async function requireSession(inputHeaders?: Headers) {
+/** The current session, or null when signed out or the account is disabled. */
+export async function activeSession(inputHeaders?: Headers) {
   const session = await currentSession(inputHeaders);
-  if (!session || session.user.banned) throw new ApiError(401, "Sign in to access this inventory.");
+  return session && !session.user.banned ? session : null;
+}
+
+export async function requireSession(inputHeaders?: Headers) {
+  const session = await activeSession(inputHeaders);
+  if (!session) throw new ApiError(401, "Sign in to access this inventory.");
   return session;
 }
 
 export async function requirePageSession() {
-  const session = await currentSession();
-  if (!session || session.user.banned) redirect("/login");
+  const session = await activeSession();
+  if (!session) redirect("/login");
   return session;
 }
 
