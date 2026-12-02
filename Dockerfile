@@ -18,7 +18,8 @@ COPY next.config.ts postcss.config.mjs tsconfig.json prisma.config.ts ./
 COPY prisma ./prisma
 COPY src ./src
 COPY public ./public
-RUN JEFFVENTORY_STANDALONE=1 npm run build
+COPY scripts/manage-users.ts ./scripts/manage-users.ts
+RUN JEFFVENTORY_STANDALONE=1 npm run build && npm run build:cli
 
 FROM dependencies AS production-dependencies
 RUN npm prune --omit=dev --ignore-scripts --no-audit --no-fund
@@ -38,12 +39,11 @@ COPY --from=production-dependencies /app/package.json ./package.json
 COPY --from=build /app/prisma/schema.prisma ./prisma/schema.prisma
 COPY --from=build /app/prisma/migrations ./prisma/migrations
 COPY --from=build /app/prisma.config.ts ./prisma.config.ts
-COPY --from=build /app/tsconfig.json ./tsconfig.json
-COPY --from=build /app/src/generated ./src/generated
-COPY --from=build /app/src/lib ./src/lib
-COPY scripts/manage-users.ts ./scripts/manage-users.ts
+# The account CLI is bundled at build time so the runtime needs no TypeScript sources or tsx.
+COPY --from=build /app/dist/manage-users.mjs ./scripts/manage-users.mjs
 COPY docker/entrypoint.sh docker/healthcheck.mjs ./docker/
-RUN mkdir -p /data/uploads && chown -R node:node /data
+RUN npm pkg set scripts.auth:manage="node scripts/manage-users.mjs" \
+    && mkdir -p /data/uploads && chown -R node:node /data
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \

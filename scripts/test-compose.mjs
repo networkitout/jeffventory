@@ -132,7 +132,7 @@ async function main() {
     env.JEFFVENTORY_PORT = String(httpPort);
     env.BETTER_AUTH_URL = base;
     compose(project, ["up", "-d", "--no-build", "--force-recreate", "--wait", "--wait-timeout", "180", "app"]);
-    compose(project, ["exec", "-T", "app", "node", "--import", "tsx", "scripts/manage-users.ts", "create-owner", loginValues.email, "Docker owner", "--password-stdin"], { input: loginValues.password + "\n" });
+    compose(project, ["exec", "-T", "app", "npm", "run", "--silent", "auth:manage", "--", "create-owner", loginValues.email, "Docker owner", "--password-stdin"], { input: loginValues.password + "\n" });
     const anonymous = await fetch(`${base}/api/items`);
     assert.equal(anonymous.status, 401);
     await login(base);
