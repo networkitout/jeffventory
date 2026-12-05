@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import { PASSWORD_MAX_LENGTH } from "@/lib/auth-policy";
 
 export default function LoginForm() {
   const router = useRouter();
@@ -24,7 +25,7 @@ export default function LoginForm() {
     <p className="field-hint mt-3">Use your fingerprint, face, device PIN, or security key. Passkeys need localhost or a trusted HTTPS connection.</p>
     <form className="field-stack mt-6" onSubmit={event => { event.preventDefault(); void signIn(event.currentTarget); }}>
       <div><label htmlFor="email" className="field-label">Email</label><input id="email" name="email" type="email" className="input" autoComplete="username webauthn" required maxLength={254} /></div>
-      <div><label htmlFor="password" className="field-label">Password</label><input id="password" name="password" type="password" className="input" autoComplete="current-password" required maxLength={128} /></div>
+      <div><label htmlFor="password" className="field-label">Password</label><input id="password" name="password" type="password" className="input" autoComplete="current-password" required maxLength={PASSWORD_MAX_LENGTH} /></div>
       <button type="submit" className="button" disabled={busy}>{busy ? "Signing in…" : "Sign in with password"}</button>
     </form>
     {error && <p className="notice mt-4" role="alert">{error}</p>}

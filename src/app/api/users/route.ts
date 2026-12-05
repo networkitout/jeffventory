@@ -4,19 +4,21 @@ import { ApiError, apiErrorResponse, readJsonBody } from "@/lib/api-errors";
 import { createLocalUser } from "@/lib/user-management";
 import { inventoryTransaction } from "@/lib/inventory-transactions";
 
+const NO_STORE = { "Cache-Control": "no-store" };
+
 export async function GET(request: Request) {
   try {
     await requireOwner(request.headers);
     return Response.json(await prisma.user.findMany({
       select: { id: true, name: true, email: true, role: true, banned: true }, orderBy: { createdAt: "asc" },
-    }), { headers: { "Cache-Control": "no-store" } });
+    }), { headers: NO_STORE });
   } catch (error) { return apiErrorResponse(error, "list accounts"); }
 }
 
 export async function POST(request: Request) {
   try {
     await requireOwner(request.headers);
-    return Response.json(await createLocalUser(await readJsonBody(request)), { status: 201 });
+    return Response.json(await createLocalUser(await readJsonBody(request)), { status: 201, headers: NO_STORE });
   } catch (error) { return apiErrorResponse(error, "create account", "An account with that email already exists."); }
 }
 
@@ -35,6 +37,6 @@ export async function PATCH(request: Request) {
       await tx.user.update({ where: { id }, data: { banned, banReason: banned ? "Access disabled by owner" : null } });
       await tx.session.deleteMany({ where: { userId: id } });
     });
-    return Response.json({ ok: true });
+    return Response.json({ ok: true }, { headers: NO_STORE });
   } catch (error) { return apiErrorResponse(error, "change account access"); }
 }

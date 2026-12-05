@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { authConfig } from "../src/lib/auth-config";
+import { assertMutationRequest } from "../src/lib/api-errors";
 
 test("authentication configuration fails closed and pins a single secure origin", () => {
   const oldSecret = process.env.BETTER_AUTH_SECRET;
@@ -19,6 +20,20 @@ test("authentication configuration fails closed and pins a single secure origin"
     assert.equal(authConfig().secure, false);
   } finally {
     if (oldSecret === undefined) delete process.env.BETTER_AUTH_SECRET; else process.env.BETTER_AUTH_SECRET = oldSecret;
+    if (oldURL === undefined) delete process.env.BETTER_AUTH_URL; else process.env.BETTER_AUTH_URL = oldURL;
+  }
+});
+
+test("inventory origin checks use the same validated BETTER_AUTH_URL as authentication", () => {
+  const oldURL = process.env.BETTER_AUTH_URL;
+  const mutation = (origin: string) => new Request("http://127.0.0.1:3000/api/items", { method: "POST", headers: { origin } });
+  try {
+    process.env.BETTER_AUTH_URL = "not a url";
+    assert.throws(() => assertMutationRequest(mutation("https://inventory.example")), /BETTER_AUTH_URL must be an HTTPS origin/);
+    process.env.BETTER_AUTH_URL = "https://inventory.example";
+    assert.doesNotThrow(() => assertMutationRequest(mutation("https://inventory.example")));
+    assert.throws(() => assertMutationRequest(mutation("https://evil.example")), /Cross-origin/);
+  } finally {
     if (oldURL === undefined) delete process.env.BETTER_AUTH_URL; else process.env.BETTER_AUTH_URL = oldURL;
   }
 });

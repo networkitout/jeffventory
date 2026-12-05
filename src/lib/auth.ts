@@ -5,6 +5,16 @@ import { passkey } from "@better-auth/passkey";
 import { APIError } from "better-auth/api";
 import { prisma } from "./db";
 import { authConfig } from "./auth-config";
+import { FRESH_SESSION_SECONDS, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "./auth-policy";
+
+/**
+ * Header the auth route sets to one fixed value before calling Better Auth.
+ * Every client deliberately shares one rate-limit bucket: behind the private
+ * reverse proxy the real client address is not trustworthy, and a client-chosen
+ * header (X-Forwarded-For) would let attackers evade the sign-in limit.
+ */
+export const AUTH_RATE_LIMIT_HEADER = "x-jeffventory-auth-bucket";
+export const AUTH_RATE_LIMIT_BUCKET = "127.0.0.1";
 
 function createAuth() {
   const config = authConfig();
@@ -14,12 +24,11 @@ function createAuth() {
     secret: config.secret,
     database: prismaAdapter(prisma, { provider: "sqlite" }),
     trustedOrigins: [config.origin],
-    emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: 12, maxPasswordLength: 128 },
-    session: { expiresIn: 60 * 60 * 24 * 7, updateAge: 60 * 60 * 24, freshAge: 60 * 10, cookieCache: { enabled: false } },
+    emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: PASSWORD_MIN_LENGTH, maxPasswordLength: PASSWORD_MAX_LENGTH },
+    session: { expiresIn: 60 * 60 * 24 * 7, updateAge: 60 * 60 * 24, freshAge: FRESH_SESSION_SECONDS, cookieCache: { enabled: false } },
     advanced: {
       useSecureCookies: config.secure,
-      // The route supplies this fixed bucket; clients cannot evade limits with X-Forwarded-For.
-      ipAddress: { ipAddressHeaders: ["x-jeffventory-auth-bucket"] },
+      ipAddress: { ipAddressHeaders: [AUTH_RATE_LIMIT_HEADER] },
     },
     rateLimit: {
       enabled: true, storage: "database", window: 60, max: 120,

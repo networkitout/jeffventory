@@ -31,7 +31,9 @@ test("database sessions, route guards, owner access, rate limits, and console re
     await createLocalUser(credentials, true);
     await assert.rejects(createLocalUser({ ...credentials, email: "other@example.test" }, true), /owner already exists/);
     assert.equal(await prisma.item.count(), 0);
-    assert.equal((await items.GET(request("/api/items"))).status, 401);
+    const unauthorized = await items.GET(request("/api/items"));
+    assert.equal(unauthorized.status, 401);
+    assert.equal(unauthorized.headers.get("cache-control"), "private, no-store");
     assert.equal((await items.POST(request("/api/items", "POST", { name: "Unauthorized" }))).status, 401);
     assert.equal((await auth("sign-up/email", "POST", credentials)).status, 404);
     assert.equal((await auth("admin/create-user", "POST", credentials)).status, 404);
@@ -47,12 +49,15 @@ test("database sessions, route guards, owner access, rate limits, and console re
     const memberData = { name: "Member", email: "member@example.test", password: "member-long-password", role: "admin" };
     const memberResponse = await accounts.POST(request("/api/users", "POST", memberData, cookie));
     assert.equal(memberResponse.status, 201, await memberResponse.clone().text());
+    assert.equal(memberResponse.headers.get("cache-control"), "no-store");
     const member = await memberResponse.json(); assert.equal(member.role, "user");
     const memberLogin = await auth("sign-in/email", "POST", memberData);
     assert.equal(memberLogin.status, 200);
     const memberCookie = memberLogin.headers.getSetCookie().map(value => value.split(";")[0]).join("; ");
     assert.equal((await accounts.GET(request("/api/users", "GET", undefined, memberCookie))).status, 403);
-    assert.equal((await accounts.PATCH(request("/api/users", "PATCH", { id: member.id, banned: true }, cookie))).status, 200);
+    const disabled = await accounts.PATCH(request("/api/users", "PATCH", { id: member.id, banned: true }, cookie));
+    assert.equal(disabled.status, 200);
+    assert.equal(disabled.headers.get("cache-control"), "no-store");
     assert.equal((await items.GET(request("/api/items", "GET", undefined, memberCookie))).status, 401);
     assert.equal((await auth("sign-in/email", "POST", memberData)).status, 403);
     const options = await auth("passkey/generate-register-options", "GET", undefined, cookie);
